@@ -1,0 +1,31 @@
+name: Release workflow
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: jetify-com/devbox-install-action@v0.14.0
+        with:
+          enable-cache: true
+
+      - run: devbox run -- make test
+
+      - run: devbox run -- make build
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          asset="build/godot-mml-${TAG}.zip"
+          mv build/godot-mml.zip "$asset"
+          gh release upload "$TAG" "$asset" --clobber
