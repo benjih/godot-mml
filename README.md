@@ -1,8 +1,14 @@
 # godot-mml
 
-A pure-GDScript **Metaverse Markup Language (MML)** library for Godot 4.
+Load and display **Metaverse Markup Language (MML)** content in Godot 4, written in pure GDScript.
 
-See [mml.io/docs](https://mml.io/docs) for the MML specification.
+[MML](https://mml.io) is an open, HTML-like markup language for describing 3D content: `<m-character>`, `<m-model>`, `<m-cube>`, `<m-light>` and so on. Because an MML document is just text at a URL, the same content can be shared between engines, web clients and platforms instead of being locked into one game's asset pipeline.
+
+`godot-mml` lets a Godot game consume that content at runtime. Its main use today is **portable avatars**: give `MMLCharacter` a URL and it downloads the avatar and any attached models, caches them, scales the avatar to a consistent height, and animates it. Even rigs from different ecosystems (UE5, Mixamo, VRM) can be animated with your game's existing animations. That means players can bring an avatar they already own or made elsewhere, and you don't need to bundle every character with your game.
+
+Because it is pure GDScript, there is no GDExtension or native binary to build. Drop the addon into your project and it uses only built-in engine APIs (`HTTPRequest`, `GLTFDocument`, `XMLParser`).
+
+See [mml.io/docs](https://mml.io/docs) for the MML specification, and [Support](#support) for what is implemented so far.
 
 ## Support
 
