@@ -13,6 +13,13 @@ func test_url_validation() -> void:
 	_expect(not MMLParser.is_valid_url("https://example.com/a\nb"), "newline invalid")
 
 
+func test_url_validation_requires_host() -> void:
+	for url in ["https://", "http://", "https:///a.glb", "https://?q=1", "https://#frag", "https://:8080/a.glb", "https://user@/a.glb", "https://[]/a.glb"]:
+		_expect(not MMLParser.is_valid_url(url), "URL without host invalid: %s" % url)
+	for url in ["https://a", "https://example.com", "https://example.com?v=1", "https://example.com#top", "https://example.com:8443/a.glb", "https://user@example.com/a.glb", "http://[::1]:8080/a.glb"]:
+		_expect(MMLParser.is_valid_url(url), "URL with host valid: %s" % url)
+
+
 func test_url_resolution() -> void:
 	var base := "https://cdn.example.com/avatars/hero.mml?v=2"
 	_expect(

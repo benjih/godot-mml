@@ -28,7 +28,26 @@ static func is_valid_url(url: String, max_length := MAX_URL_LENGTH) -> bool:
 		var code := trimmed.unicode_at(i)
 		if code <= 32 or code == 127:
 			return false
-	return true
+	return not _url_host(trimmed).is_empty()
+
+
+# Returns the host of a "scheme://..." URL, or "" if it has none: the authority
+# (up to the first / ? or #) without any "user@" prefix or ":port" suffix.
+# Bracketed IPv6 literals keep their brackets.
+static func _url_host(url: String) -> String:
+	var start := url.find("://") + 3
+	var end := url.length()
+	for sep in ["/", "?", "#"]:
+		var i := url.find(sep, start)
+		if i >= 0 and i < end:
+			end = i
+	var authority := url.substr(start, end - start)
+	authority = authority.substr(authority.rfind("@") + 1)
+	if authority.begins_with("["):
+		var close := authority.find("]")
+		return authority.substr(0, close + 1) if close > 1 else ""
+	var colon := authority.find(":")
+	return authority if colon < 0 else authority.substr(0, colon)
 
 
 # Returns true if `path` is a Godot resource or user-data path (res:// or user://).
