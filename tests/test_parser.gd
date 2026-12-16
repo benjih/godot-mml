@@ -1,0 +1,105 @@
+extends "res://tests/test_suite.gd"
+
+# MMLParser: URL validation/resolution, local paths, <m-character> parsing.
+
+
+func test_url_validation() -> void:
+	_expect(MMLParser.is_valid_url("https://example.com/0.mml"), "https URL valid")
+	_expect(MMLParser.is_valid_url("http://127.0.0.1:8080/a.glb"), "http URL valid")
+	_expect(not MMLParser.is_valid_url(""), "empty URL invalid")
+	_expect(not MMLParser.is_valid_url("javascript:alert(1)"), "javascript scheme invalid")
+	_expect(not MMLParser.is_valid_url("file:///etc/passwd"), "file scheme invalid")
+	_expect(not MMLParser.is_valid_url("https://example.com/bad url.mml"), "spaces invalid")
+	_expect(not MMLParser.is_valid_url("https://example.com/a\nb"), "newline invalid")
+
+
+func test_url_resolution() -> void:
+	var base := "https://cdn.example.com/avatars/hero.mml?v=2"
+	_expect(
+		MMLParser.resolve_url(base, "https://other.example/x.glb") == "https://other.example/x.glb",
+		"absolute href unchanged"
+	)
+	_expect(
+		MMLParser.resolve_url(base, "/shared/sword.glb") == "https://cdn.example.com/shared/sword.glb",
+		"root-relative href resolved"
+	)
+	_expect(
+		MMLParser.resolve_url(base, "body.glb") == "https://cdn.example.com/avatars/body.glb",
+		"relative href resolved without query"
+	)
+
+
+func test_parse_simple_character() -> void:
+	var xml := '<m-character src="https://example.com/avatars/0.glb"></m-character>'
+	var spec := MMLParser.parse_character(xml, "https://example.com/avatars/0.mml")
+	_expect(spec.error == "", "simple character parsed without error")
+	_expect(spec.src == "https://example.com/avatars/0.glb", "simple src matches")
+	_expect(spec.anim == "", "simple anim empty")
+	_expect(spec.anim_loop == true, "default anim_loop true")
+	_expect(spec.anim_enabled == true, "default anim_enabled true")
+	_expect(spec.models.is_empty(), "no child models")
+
+
+func test_parse_nested_models_groups_and_anims() -> void:
+	var xml := """
+		<m-character src="body.glb" anim="idle.glb" anim-loop="false" sx="2" sy="2" sz="2">
+			<m-group x="1" y="2" z="3">
+				<m-model socket="hand_r" src="/weapons/sword.glb" x="0.5" ry="90" sx="0.5" sy="0.5" sz="0.5"></m-model>
+			</m-group>
+			<m-animation src="run.glb" weight="0.8" loop="true"></m-animation>
+		</m-character>
+	"""
+	var spec := MMLParser.parse_character(xml, "https://example.com/chars/knight.mml")
+	_expect(spec.error == "", "nested character parsed without error")
+	_expect(spec.src == "https://example.com/chars/body.glb", "nested body src")
+	_expect(spec.anim == "https://example.com/chars/idle.glb", "nested primary anim")
+	_expect(spec.anim_loop == false, "anim-loop false parsed")
+	_expect(spec.scale == Vector3(2, 2, 2), "character scale parsed")
+	_expect(spec.models.size() == 1, "one child model parsed")
+	if spec.models.size() == 1:
+		var m: Dictionary = spec.models[0]
+		_expect(m.socket == "hand_r", "socket parsed")
+		_expect(m.src == "https://example.com/weapons/sword.glb", "root-relative child model src")
+		_expect((m.transform as Transform3D).origin.is_equal_approx(Vector3(1.5, 2.0, 3.0)), "group+model offset combined")
+	_expect(spec.animations.size() == 1, "one m-animation parsed")
+	if spec.animations.size() == 1:
+		_expect(spec.animations[0].src == "https://example.com/chars/run.glb", "m-animation src")
+		_expect(is_equal_approx(float(spec.animations[0].weight), 0.8), "m-animation weight")
+
+
+func test_parse_errors() -> void:
+	var no_char := MMLParser.parse_character("<m-cube color='red'></m-cube>")
+	_expect(no_char.error != "", "missing m-character returns error")
+	var no_src := MMLParser.parse_character("<m-character></m-character>")
+	_expect(no_src.error != "", "missing src returns error")
+	var bad_src := MMLParser.parse_character('<m-character src="ftp://bad.example/a.glb"></m-character>')
+	_expect(bad_src.error != "", "non-http src returns error")
+
+
+func test_local_paths() -> void:
+	_expect(MMLParser.is_local_path("res://examples/avatar.mml"), "res:// path is local")
+	_expect(MMLParser.is_local_path("user://avatars/a.mml"), "user:// path is local")
+	_expect(not MMLParser.is_local_path("res://"), "bare res:// is not a path")
+	_expect(not MMLParser.is_local_path("https://example.com/a.mml"), "https URL is not local")
+	_expect(not MMLParser.is_local_path("/etc/passwd"), "absolute OS path is not local")
+
+	var base := "res://examples/chars/hero.mml"
+	_expect(MMLParser.resolve_url(base, "body.glb") == "res://examples/chars/body.glb", "res:// relative resolution")
+	_expect(MMLParser.resolve_url(base, "/shared/sword.glb") == "res://shared/sword.glb", "res:// root-relative resolution")
+	_expect(MMLParser.resolve_url("https://example.com/a.mml", "res://x.glb") == "res://x.glb", "res:// href kept as-is")
+
+	var local_xml := '<m-character src="body.glb"><m-model src="/weapons/sword.glb"></m-model><m-animation src="https://example.com/run.glb"></m-animation></m-character>'
+	var local_spec := MMLParser.parse_character(local_xml, base)
+	_expect(local_spec.error == "", "local doc with local src parses")
+	_expect(local_spec.src == "res://examples/chars/body.glb", "local doc src resolved")
+	_expect(local_spec.models.size() == 1 and local_spec.models[0].src == "res://weapons/sword.glb", "local doc keeps local child model")
+	_expect(local_spec.animations.size() == 1, "local doc keeps remote animation")
+	_expect(local_spec.base_url == base, "spec records base_url")
+
+	var remote := MMLParser.parse_character('<m-character src="res://secret.glb"></m-character>', "https://example.com/a.mml")
+	_expect(remote.error != "", "remote doc cannot use res:// src")
+	var remote_child := MMLParser.parse_character(
+		'<m-character src="https://example.com/b.glb"><m-model src="user://x.glb"></m-model></m-character>',
+		"https://example.com/a.mml"
+	)
+	_expect(remote_child.error == "" and remote_child.models.is_empty(), "remote doc drops user:// child model")
