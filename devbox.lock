@@ -4,6 +4,115 @@
     "github:NixOS/nixpkgs/nixpkgs-unstable": {
       "last_modified": "2026-12-15T06:00:05Z",
       "resolved": "github:NixOS/nixpkgs/082643466abda56ec087bdb1279e1e1777d9c5ca?lastModified=1797314405"
+    },
+    "godot@4.7.2": {
+      "last_modified": "2026-12-15T06:00:05Z",
+      "resolved": "github:NixOS/nixpkgs/082643466abda56ec087bdb1279e1e1777d9c5ca#godot",
+      "source": "devbox-search",
+      "version": "4.7.2-stable",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/vbrb0jkz33cszz7q87fq2sbsl111s8dc-godot-4.7.2-stable",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/v408p9hcg61zfndca4n1djwdxp0zsc8w-godot-4.7.2-stable-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/vbrb0jkz33cszz7q87fq2sbsl111s8dc-godot-4.7.2-stable"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/hd79wgp0avkxxnphrfhgxgp33ympw29b-godot-4.7.2-stable",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/48walfk8z5r82vkxca9igi2fwa1c9chg-godot-4.7.2-stable-man",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/g2aladp8m2a4xs0436zlg67zswhsxdi3-godot-4.7.2-stable-debug"
+            }
+          ],
+          "store_path": "/nix/store/hd79wgp0avkxxnphrfhgxgp33ympw29b-godot-4.7.2-stable"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/058kgywkrgll0vls66m0ilgbhv3xih1l-godot-4.7.2-stable",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/g5hb4j8pxz10jvp6c1wbn6399fa9lx8s-godot-4.7.2-stable-man",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/vfgykd685n43nz9hdgv4pxn519vl8ffd-godot-4.7.2-stable-debug"
+            }
+          ],
+          "store_path": "/nix/store/058kgywkrgll0vls66m0ilgbhv3xih1l-godot-4.7.2-stable"
+        }
+      }
+    },
+    "zip@3.0": {
+      "last_modified": "2026-12-15T06:00:05Z",
+      "resolved": "github:NixOS/nixpkgs/082643466abda56ec087bdb1279e1e1777d9c5ca#zip",
+      "source": "devbox-search",
+      "version": "3.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/jcg6aic079ycgjpchkpyng651lfangvj-zip-3.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/jcg6aic079ycgjpchkpyng651lfangvj-zip-3.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/1rzjcsyrn4i0m0z2xahm6z3f4grzbnrd-zip-3.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/1rzjcsyrn4i0m0z2xahm6z3f4grzbnrd-zip-3.0"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/skd0qiryfvd66k6qa9dmign05hvlqqpj-zip-3.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/skd0qiryfvd66k6qa9dmign05hvlqqpj-zip-3.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/3lp9m8c7cf6fnfsdsz0dsdq17yh2hl5w-zip-3.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/3lp9m8c7cf6fnfsdsz0dsdq17yh2hl5w-zip-3.0"
+        }
+      }
     }
   }
 }
