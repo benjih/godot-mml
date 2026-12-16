@@ -1,0 +1,5 @@
+.godot/
+.cache/
+.devbox/
+build/
+*.translation
