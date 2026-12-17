@@ -48,6 +48,13 @@ func test_url_resolution_ignores_base_query_and_fragment() -> void:
 		["https://x.com?p=/b", "a.glb", "https://x.com/a.glb"],
 		["https://x.com/", "a.glb", "https://x.com/a.glb"],
 		["https://x.com/d/", "a.glb#part", "https://x.com/d/a.glb#part"],
+		# Any scheme marks an absolute URL, even ones that are not allowed;
+		# is_allowed_src rejects those later.
+		["https://x.com/d/a.mml", "ftp://bad.example/a.glb", "ftp://bad.example/a.glb"],
+		["https://x.com/d/a.mml", "javascript:alert(1)", "javascript:alert(1)"],
+		["https://x.com/d/a.mml", "HTTPS://x.com/b.glb", "HTTPS://x.com/b.glb"],
+		# Colons later in a relative path are not schemes.
+		["https://x.com/d/a.mml", "parts/a:b.glb", "https://x.com/d/parts/a:b.glb"],
 	]
 	for c in cases:
 		var got := MMLParser.resolve_url(c[0], c[1])
@@ -128,3 +135,26 @@ func test_local_paths() -> void:
 		"https://example.com/a.mml"
 	)
 	_expect(remote_child.error == "" and remote_child.models.is_empty(), "remote doc drops user:// child model")
+
+
+# The anim attribute must obey the same is_allowed_src rule as src, <m-model>
+# and <m-animation>: a remote document may not reference local files.
+func test_anim_attribute_must_be_allowed() -> void:
+	var remote_base := "https://example.com/chars/a.mml"
+	var body := 'src="https://example.com/body.glb"'
+	for anim in ["res://secret.glb", "user://save.dat", "ftp://bad.example/a.glb"]:
+		var spec := MMLParser.parse_character('<m-character %s anim="%s"></m-character>' % [body, anim], remote_base)
+		_expect(spec.error == "" and spec.anim == "", "remote doc drops disallowed anim %s (got '%s')" % [anim, spec.anim])
+
+	# A dropped anim behaves as if absent: the first <m-animation> becomes the primary anim.
+	var fallback := MMLParser.parse_character(
+		'<m-character %s anim="res://secret.glb"><m-animation src="run.glb"></m-animation></m-character>' % body,
+		remote_base
+	)
+	_expect(fallback.anim == "https://example.com/chars/run.glb", "dropped anim falls back to first m-animation (got '%s')" % fallback.anim)
+
+	# Allowed anims are unchanged.
+	var relative := MMLParser.parse_character('<m-character %s anim="idle.glb"></m-character>' % body, remote_base)
+	_expect(relative.anim == "https://example.com/chars/idle.glb", "remote doc keeps relative http anim (got '%s')" % relative.anim)
+	var local := MMLParser.parse_character('<m-character src="body.glb" anim="idle.glb"></m-character>', "res://chars/a.mml")
+	_expect(local.anim == "res://chars/idle.glb", "local doc keeps local anim (got '%s')" % local.anim)

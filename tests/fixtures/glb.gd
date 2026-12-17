@@ -43,6 +43,14 @@ static func make_body_scene(with_embedded_anim: bool) -> Node3D:
 	var scene := Node3D.new()
 	scene.name = "Body"
 	var skel := make_rig(scene)
+	add_skinned_box(scene, skel)
+	if with_embedded_anim:
+		add_anim_player(scene, "Walking")
+	return scene
+
+
+# Adds the 0.5 x 2.0 x 0.3 m box mesh, skinned to Hips, under `skel`.
+static func add_skinned_box(scene: Node3D, skel: Skeleton3D) -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.5, 2.0, 0.3)
 	var arrays := box.get_mesh_arrays()
@@ -68,9 +76,6 @@ static func make_body_scene(with_embedded_anim: bool) -> Node3D:
 	for b in skel.get_bone_count():
 		skin.add_named_bind(skel.get_bone_name(b), skel.get_bone_global_rest(b).affine_inverse())
 	mi.skin = skin
-	if with_embedded_anim:
-		add_anim_player(scene, "Walking")
-	return scene
 
 
 static func make_prop_scene() -> Node3D:
@@ -86,6 +91,8 @@ static func make_prop_scene() -> Node3D:
 	return scene
 
 
+# Animation-only GLB. Its bones are unskinned, so they import as plain nodes
+# with no Skeleton3D: fine for merging clips, but it cannot be retargeted.
 static func make_anim_scene(clip_name: String) -> Node3D:
 	var scene := Node3D.new()
 	scene.name = "Anim"
@@ -94,17 +101,31 @@ static func make_anim_scene(clip_name: String) -> Node3D:
 	return scene
 
 
-static func add_anim_player(scene: Node3D, clip_name: String) -> void:
-	var player := AnimationPlayer.new()
-	player.name = "AnimationPlayer"
-	scene.add_child(player)
-	player.owner = scene
+# Animation GLB with a skinned mesh, so it imports with a Skeleton3D and can be
+# used as a retargeting source. Every clip has length `length`.
+static func make_rigged_anim_scene(clip_names: Array, length := 1.0) -> Node3D:
+	var scene := Node3D.new()
+	scene.name = "RiggedAnim"
+	var skel := make_rig(scene)
+	add_skinned_box(scene, skel)
+	for clip_name in clip_names:
+		add_anim_player(scene, clip_name, length)
+	return scene
+
+
+# Adds a clip rotating Hips to the scene's AnimationPlayer (created if needed).
+static func add_anim_player(scene: Node3D, clip_name: String, length := 1.0) -> void:
+	var player := scene.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	if player == null:
+		player = AnimationPlayer.new()
+		player.name = "AnimationPlayer"
+		scene.add_child(player)
+		player.owner = scene
+		player.add_animation_library(&"", AnimationLibrary.new())
 	var anim := Animation.new()
-	anim.length = 1.0
+	anim.length = length
 	var t := anim.add_track(Animation.TYPE_ROTATION_3D)
 	anim.track_set_path(t, NodePath("Skeleton3D:Hips"))
 	anim.rotation_track_insert_key(t, 0.0, Quaternion.IDENTITY)
 	anim.rotation_track_insert_key(t, 1.0, Quaternion(Vector3.UP, 0.5))
-	var lib := AnimationLibrary.new()
-	lib.add_animation(clip_name, anim)
-	player.add_animation_library(&"", lib)
+	player.get_animation_library(&"").add_animation(clip_name, anim)

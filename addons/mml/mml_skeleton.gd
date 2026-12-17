@@ -157,27 +157,8 @@ static func retarget_player(
 ) -> AnimationPlayer:
 	if source_skel == null or source_player == null or target_root == null or target_skel == null:
 		return null
-	var dst_players := target_root.find_children("*", "AnimationPlayer", true, false)
-	var dst_player: AnimationPlayer
-	if dst_players.is_empty():
-		dst_player = AnimationPlayer.new()
-		dst_player.name = "AnimationPlayer"
-		target_root.add_child(dst_player)
-	else:
-		dst_player = dst_players[0] as AnimationPlayer
-
-	var anim_root := dst_player.get_node_or_null(dst_player.root_node)
-	if anim_root == null:
-		anim_root = target_root
-	var rel_path := anim_root.get_path_to(target_skel)
-	var lib := AnimationLibrary.new()
-	for anim_name in source_player.get_animation_list():
-		var src_clip := source_player.get_animation(anim_name)
-		var retargeted := retarget_animation(src_clip, source_skel, target_skel, rel_path)
-		if retargeted != null:
-			var short_name := anim_name.get_slice("/", anim_name.get_slice_count("/") - 1)
-			lib.add_animation(short_name, retargeted)
-
+	var dst_player := find_or_create_player(target_root)
+	var lib := retarget_library(source_skel, source_player, target_skel, skeleton_path(dst_player, target_root, target_skel))
 	if lib.get_animation_list().is_empty():
 		return null
 	var lib_key := library_name if dst_player.has_animation_library(&"") else &""
@@ -185,6 +166,45 @@ static func retarget_player(
 		dst_player.remove_animation_library(lib_key)
 	dst_player.add_animation_library(lib_key, lib)
 	return dst_player
+
+
+# Retargets every animation in `source_player` onto `target_skel` and returns
+# them in a new AnimationLibrary (empty if none could be retargeted). Library
+# prefixes are dropped from clip names. `target_skel_path` is as for
+# retarget_animation().
+static func retarget_library(
+	source_skel: Skeleton3D,
+	source_player: AnimationPlayer,
+	target_skel: Skeleton3D,
+	target_skel_path: NodePath
+) -> AnimationLibrary:
+	var lib := AnimationLibrary.new()
+	for anim_name in source_player.get_animation_list():
+		var src_clip := source_player.get_animation(anim_name)
+		var retargeted := retarget_animation(src_clip, source_skel, target_skel, target_skel_path)
+		var short_name := anim_name.get_slice("/", anim_name.get_slice_count("/") - 1)
+		if retargeted != null and not lib.has_animation(short_name):
+			lib.add_animation(short_name, retargeted)
+	return lib
+
+
+# Returns the first AnimationPlayer under `root`, adding one if there is none.
+static func find_or_create_player(root: Node3D) -> AnimationPlayer:
+	var players := root.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		return players[0] as AnimationPlayer
+	var player := AnimationPlayer.new()
+	player.name = "AnimationPlayer"
+	root.add_child(player)
+	return player
+
+
+# NodePath from `player`'s root_node to `skel`, for animation track paths.
+static func skeleton_path(player: AnimationPlayer, fallback_root: Node, skel: Skeleton3D) -> NodePath:
+	var anim_root := player.get_node_or_null(player.root_node)
+	if anim_root == null:
+		anim_root = fallback_root
+	return anim_root.get_path_to(skel)
 
 
 # Precomputes rest poses and character-space axes for procedural locomotion.

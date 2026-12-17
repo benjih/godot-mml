@@ -80,9 +80,8 @@ static func resolve_url(base_url: String, href: String) -> String:
 	var trimmed := href.strip_edges()
 	if trimmed.is_empty():
 		return ""
-	for scheme in ["https://", "http://", "res://", "user://"]:
-		if trimmed.begins_with(scheme):
-			return trimmed
+	if _has_scheme(trimmed):
+		return trimmed
 	var scheme_end := base_url.find("://")
 	if scheme_end < 0:
 		return trimmed
@@ -105,6 +104,22 @@ static func resolve_url(base_url: String, href: String) -> String:
 	var last_slash := clean_base.rfind("/")
 	var dir := (clean_base + "/") if last_slash < scheme_end + 3 else clean_base.substr(0, last_slash + 1)
 	return dir + trimmed
+
+
+# Returns true if `href` starts with a URL scheme ("letter *(letter / digit /
+# + / - / .) :" per RFC 3986), i.e. it is absolute and must not be resolved.
+static func _has_scheme(href: String) -> bool:
+	var colon := href.find(":")
+	if colon < 1:
+		return false
+	for i in colon:
+		var c := href[i]
+		var is_alpha := (c >= "a" and c <= "z") or (c >= "A" and c <= "Z")
+		if i == 0 and not is_alpha:
+			return false
+		if not (is_alpha or (c >= "0" and c <= "9") or c in ["+", "-", "."]):
+			return false
+	return true
 
 
 # Parses an MML document string containing an <m-character> element.
@@ -162,6 +177,8 @@ static func parse_character(text: String, base_url := "") -> Dictionary:
 				char_depth = depth
 				src = resolve_url(base_url, str(attrs.get("src", "")))
 				anim = resolve_url(base_url, str(attrs.get("anim", "")))
+				if not is_allowed_src(anim, base_url):
+					anim = ""
 				anim_loop = _attr_bool(attrs, "anim-loop", true)
 				anim_enabled = _attr_bool(attrs, "anim-enabled", true)
 				anim_start_time = int(attrs.get("anim-start-time", "0"))

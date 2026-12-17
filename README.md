@@ -75,11 +75,21 @@ avatar.set_moving(is_moving, delta)
 
 ### Retargeting Your Game's Animations
 
-If your game ships its own humanoid animations (e.g., Mixamo clips on your default character), you can retarget them onto any loaded MML avatar (including UE5 Manny/Quinn or VRM rigs):
+If your game ships its own humanoid animations (e.g., Mixamo clips), you can retarget them onto any loaded MML avatar (including UE5 Manny/Quinn or VRM rigs). Point `animation_sources` at GLB files containing a rigged skeleton and its clips:
+
+```gdscript
+avatar.animation_sources = ["res://animations/locomotion.glb"]
+```
+
+Or, if the clips are already in your scene on a default character, pass its skeleton and `AnimationPlayer`:
 
 ```gdscript
 avatar.set_retarget_source(default_skeleton, default_animation_player)
 ```
+
+Your game's clips take priority over any the avatar ships with, so movement looks consistent across avatars. For example, `game/Running` plays instead of the avatar's own `Running`.
+
+`animation_sources` may use `res://` or `user://` paths even when the MML itself came from the internet, because your game chose them. An MML from the internet can only reference `http(s)://` files itself, so it can't make your game read local files.
 
 If an MML avatar has no animations and no retarget source is set, `MMLCharacter` automatically falls back to a smooth procedural humanoid run cycle (configurable via `enable_procedural_locomotion`).
 

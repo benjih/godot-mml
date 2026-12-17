@@ -26,6 +26,9 @@ func before_all() -> void:
 	MMLCache.put(E2E_BASE + "run.glb", GLB.glb_bytes(GLB.make_anim_scene("Running")))
 	MMLCache.put(E2E_BASE + "idle.glb", GLB.glb_bytes(GLB.make_anim_scene("Idle")))
 	GLB.write_file(E2E_DIR + "/body.glb", body)
+	# Game-supplied animation sources: one local, one remote, overlapping on "Running".
+	GLB.write_file(E2E_DIR + "/game_anims.glb", GLB.glb_bytes(GLB.make_rigged_anim_scene(["Running", "Idle"], 1.0)))
+	MMLCache.put(E2E_BASE + "game_extra.glb", GLB.glb_bytes(GLB.make_rigged_anim_scene(["Running", "Jump"], 2.0)))
 
 
 func after_all() -> void:
@@ -247,3 +250,60 @@ func _load(url: String, options := {}) -> Dictionary:
 		out.model.free()
 		out.model = null
 	return out
+
+
+# --- Game-supplied animation sources -------------------------------------------
+# options.animation_sources come from the game, not the MML, so local paths are
+# allowed even for a remote MML. Their clips are retargeted onto the avatar's
+# skeleton into a "game" library.
+
+func test_animation_sources_retargeted_onto_remote_avatar() -> void:
+	MMLCache.put(E2E_BASE + "own_anim.mml", '<m-character src="body.glb" anim="run.glb"></m-character>'.to_utf8_buffer())
+	var res := _load(E2E_BASE + "own_anim.mml", {"animation_sources": [E2E_DIR + "/game_anims.glb", E2E_BASE + "game_extra.glb"]})
+	_expect(res.ok, "remote MML with local + remote animation sources loads (%s)" % res.err)
+	if not res.ok:
+		return
+	var players: Array[Node] = res.model.find_children("*", "AnimationPlayer", true, false)
+	_expect(players.size() == 1, "game clips share the avatar's AnimationPlayer (got %d)" % players.size())
+	if players.size() != 1:
+		res.model.free()
+		return
+	var p := players[0] as AnimationPlayer
+	_expect(p.has_animation("Running"), "MML's own clip kept (got %s)" % p.get_animation_list())
+	for clip in ["game/Running", "game/Idle", "game/Jump"]:
+		_expect(p.has_animation(clip), "%s present (got %s)" % [clip, p.get_animation_list()])
+	if p.has_animation("game/Running"):
+		var run := p.get_animation("game/Running")
+		_expect(is_equal_approx(run.length, 1.0), "first listed source wins on name clash (length %.2f)" % run.length)
+		var path := run.track_get_path(0)
+		var target := p.get_node(p.root_node).get_node_or_null(NodePath(str(path).get_slice(":", 0))) as Skeleton3D
+		_expect(target != null and target == MMLSkeleton.find_skeleton(res.model), "game clip targets the avatar's skeleton (path %s)" % path)
+		_expect(target != null and target.find_bone(str(path.get_subname(0))) >= 0, "game clip targets an avatar bone (path %s)" % path)
+	res.model.free()
+
+
+func test_animation_sources_on_direct_glb() -> void:
+	var res := _load(E2E_BASE + "body.glb", {"animation_sources": [E2E_DIR + "/game_anims.glb"]})
+	_expect(res.ok, "direct GLB with animation source loads (%s)" % res.err)
+	if res.ok:
+		var players: Array[Node] = res.model.find_children("*", "AnimationPlayer", true, false)
+		_expect(players.size() == 1 and (players[0] as AnimationPlayer).has_animation("game/Idle"), "direct GLB gets game clips")
+		res.model.free()
+
+
+func test_unusable_animation_sources_ignored() -> void:
+	var sources := [
+		E2E_DIR + "/missing.glb",          # not found
+		"ftp://e2e.example/a.glb",         # unsupported scheme
+		E2E_BASE + "run.glb",              # no Skeleton3D, cannot retarget
+		E2E_BASE + "nochar.mml",           # not a GLB
+	]
+	MMLCache.put(E2E_BASE + "nochar.mml", "<m-cube></m-cube>".to_utf8_buffer())
+	var res := _load(E2E_BASE + "body.glb", {"animation_sources": sources})
+	_expect(res.ok, "unusable animation sources do not fail the load (%s)" % res.err)
+	if res.ok:
+		var has_game := false
+		for p in res.model.find_children("*", "AnimationPlayer", true, false):
+			has_game = has_game or (p as AnimationPlayer).has_animation_library(&"game")
+		_expect(not has_game, "no game library from unusable sources")
+		res.model.free()

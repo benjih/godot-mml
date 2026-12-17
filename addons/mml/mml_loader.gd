@@ -9,6 +9,8 @@ extends RefCounted
 const MAX_MML_BYTES := 65536
 const MAX_GLB_BYTES := 50 * 1024 * 1024
 const DEFAULT_TARGET_HEIGHT := 1.67
+# Animation library holding clips from the "animation_sources" option.
+const GAME_LIBRARY := &"game"
 
 
 # Loads an MML character URL (or direct .glb URL) asynchronously. `url` may
@@ -17,6 +19,12 @@ const DEFAULT_TARGET_HEIGHT := 1.67
 #   - "normalize_height": bool (default true)
 #   - "target_height": float (default 1.67)
 #   - "bypass_cache": bool (default false)
+#   - "animation_sources": Array of GLB URLs or res:// / user:// paths supplied
+#     by the game (default []). Local paths are allowed whatever the MML's
+#     origin, because the game chose them, not the MML. Their clips are
+#     retargeted onto the avatar's skeleton into a "game" animation library;
+#     on a name clash the first listed source wins. Sources that cannot be
+#     fetched or have no Skeleton3D + AnimationPlayer are skipped.
 # Calls `callback(ok: bool, model: Node3D, error: String)`.
 static func load_character(host: Node, url: String, callback: Callable, options := {}) -> void:
 	var clean := url.strip_edges()
@@ -35,7 +43,7 @@ static func load_character(host: Node, url: String, callback: Callable, options 
 			if node == null:
 				callback.call(false, null, "Could not decode GLB model.")
 				return
-			callback.call(true, _finalize(node, Vector3.ONE, options), "")
+			_apply_animation_sources(host, _finalize(node, Vector3.ONE, options), options, callback)
 			return
 		if data.size() > MAX_MML_BYTES:
 			callback.call(false, null, "MML document exceeds maximum size.")
@@ -119,7 +127,7 @@ static func _load_spec(host: Node, spec: Dictionary, options: Dictionary, callba
 				if built == null:
 					callback.call(false, null, "Could not decode character GLB.")
 				else:
-					callback.call(true, built, "")
+					_apply_animation_sources(host, built, options, callback)
 		, bypass)
 
 
@@ -164,6 +172,67 @@ static func _build_from_spec(spec: Dictionary, blobs: Dictionary, options: Dicti
 
 	var char_scale: Vector3 = spec.get("scale", Vector3.ONE)
 	return _finalize(model, char_scale, options)
+
+
+# Fetches options.animation_sources, retargets their clips onto `root`'s
+# skeleton into the GAME_LIBRARY animation library, then calls back with `root`.
+static func _apply_animation_sources(host: Node, root: Node3D, options: Dictionary, callback: Callable) -> void:
+	var urls: Array[String] = []
+	for source in options.get("animation_sources", []):
+		var u := str(source).strip_edges()
+		if (MMLParser.is_valid_url(u) or MMLParser.is_local_path(u)) and not urls.has(u):
+			urls.append(u)
+	var skeleton := MMLSkeleton.find_skeleton(root)
+	if urls.is_empty() or skeleton == null:
+		callback.call(true, root, "")
+		return
+
+	var bypass := bool(options.get("bypass_cache", false))
+	var blobs := {}
+	var state := {"remaining": urls.size()}
+	for u in urls:
+		MMLCache.fetch(host, u, MAX_GLB_BYTES, func(ok: bool, data: PackedByteArray, _err: String) -> void:
+			if not is_instance_valid(host):
+				if is_instance_valid(root):
+					root.free()
+				return
+			blobs[u] = data if ok else PackedByteArray()
+			state.remaining -= 1
+			if state.remaining > 0:
+				return
+			var player := MMLSkeleton.find_or_create_player(root)
+			var skel_path := MMLSkeleton.skeleton_path(player, root, skeleton)
+			var lib := AnimationLibrary.new()
+			for url in urls: # listed order, so the first source wins on a name clash
+				_add_retargeted_clips(lib, blobs[url], skeleton, skel_path)
+			if lib.get_animation_list().is_empty():
+				if player.get_animation_library_list().is_empty():
+					player.free() # created above and not needed
+			else:
+				if player.has_animation_library(GAME_LIBRARY):
+					player.remove_animation_library(GAME_LIBRARY)
+				player.add_animation_library(GAME_LIBRARY, lib)
+			callback.call(true, root, "")
+		, bypass)
+
+
+# Adds clips from an animation GLB, retargeted onto `skeleton`, to `lib`
+# (skipping names already present). Does nothing if `bytes` is not a GLB with
+# a Skeleton3D and an AnimationPlayer.
+static func _add_retargeted_clips(lib: AnimationLibrary, bytes: PackedByteArray, skeleton: Skeleton3D, skel_path: NodePath) -> void:
+	if not is_glb(bytes):
+		return
+	var scene := instantiate_glb(bytes)
+	if scene == null:
+		return
+	var src_skel := MMLSkeleton.find_skeleton(scene)
+	var players := scene.find_children("*", "AnimationPlayer", true, false)
+	if src_skel != null and not players.is_empty():
+		var clips := MMLSkeleton.retarget_library(src_skel, players[0] as AnimationPlayer, skeleton, skel_path)
+		for clip_name in clips.get_animation_list():
+			if not lib.has_animation(clip_name):
+				lib.add_animation(clip_name, clips.get_animation(clip_name))
+	scene.free()
 
 
 static func _merge_animation_glb(target: Node3D, anim_bytes: PackedByteArray, lib_hint: String) -> void:

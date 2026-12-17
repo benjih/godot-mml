@@ -27,6 +27,14 @@ signal model_changed
 @export var enable_procedural_locomotion := true
 ## Speed of the procedural run cycle (radians/sec).
 @export var procedural_run_speed := 10.5
+## The game's own animation GLBs (URLs or res:// / user:// paths) to retarget
+## onto every loaded avatar. Local paths work even for remote MMLs, since the
+## game chose them. Their clips take priority over the avatar's own.
+@export var animation_sources: Array[String] = []
+
+# Animation libraries holding game-supplied clips (set_retarget_source() and
+# animation_sources), in priority order. They win over the avatar's own clips.
+const PREFERRED_LIBRARIES: Array[String] = ["retargeted", MMLLoader.GAME_LIBRARY]
 
 var is_custom := false
 
@@ -70,6 +78,7 @@ func load_url(new_url: String, force_reload := false, bypass_cache := false) -> 
 		"normalize_height": normalize_height,
 		"target_height": target_height,
 		"bypass_cache": bypass_cache,
+		"animation_sources": animation_sources,
 	}
 	MMLLoader.load_character(self, clean, func(ok: bool, built: Node3D, err: String) -> void:
 		if is_queued_for_deletion() or req_id != _request_id:
@@ -213,6 +222,20 @@ func _apply_retargeting() -> void:
 	MMLSkeleton.retarget_player(_retarget_src_skel, _retarget_src_player, _model, _skeleton)
 
 
+# Returns the first clip whose name (ignoring any "library/" prefix) equals
+# `exact`, else the first that contains `part`, checking `groups` in order.
+# Case-insensitive. Returns "" if nothing matches.
+static func _pick_animation(groups: Array[PackedStringArray], exact: String, part: String) -> String:
+	for group in groups:
+		for n in group:
+			if n.get_slice("/", n.get_slice_count("/") - 1).to_lower() == exact:
+				return n
+		for n in group:
+			if n.get_slice("/", n.get_slice_count("/") - 1).to_lower().contains(part):
+				return n
+	return ""
+
+
 func _inspect_animations() -> void:
 	_anim_player = null
 	_run_anim = ""
@@ -227,18 +250,32 @@ func _inspect_animations() -> void:
 	var names := _anim_player.get_animation_list()
 	if names.is_empty():
 		return
+	# Group clip names by priority: each preferred library, then everything else.
+	var groups: Array[PackedStringArray] = []
+	var preferred := {}
+	for lib in PREFERRED_LIBRARIES:
+		var group := PackedStringArray()
+		for n in names:
+			if n.begins_with(lib + "/"):
+				group.append(n)
+				preferred[n] = true
+		groups.append(group)
+	var rest := PackedStringArray()
 	for n in names:
-		var lower := n.to_lower()
-		if lower == "running" or (lower.contains("run") and _run_anim.is_empty()):
-			_run_anim = n
-		if lower == "walking" or (lower.contains("walk") and _stand_anim.is_empty()):
-			_stand_anim = n
-		if lower == "idle" or (lower.contains("idle") and _idle_anim.is_empty()):
-			_idle_anim = n
-	if _run_anim.is_empty() and not _stand_anim.is_empty():
+		if not preferred.has(n):
+			rest.append(n)
+	groups.append(rest)
+
+	_run_anim = _pick_animation(groups, "running", "run")
+	_stand_anim = _pick_animation(groups, "walking", "walk")
+	_idle_anim = _pick_animation(groups, "idle", "idle")
+	if _run_anim.is_empty():
 		_run_anim = _stand_anim
 	if _run_anim.is_empty():
-		_run_anim = names[0]
+		for group in groups:
+			if not group.is_empty():
+				_run_anim = group[0]
+				break
 	var run_clip := _anim_player.get_animation(_run_anim)
 	if run_clip != null:
 		run_clip.loop_mode = Animation.LOOP_LINEAR
