@@ -86,17 +86,22 @@ static func resolve_url(base_url: String, href: String) -> String:
 	var scheme_end := base_url.find("://")
 	if scheme_end < 0:
 		return trimmed
+	# Drop the base's ?query and #fragment first: either may contain "/", which
+	# would otherwise be mistaken for part of the path.
+	var clean_base := base_url
+	for sep in ["?", "#"]:
+		var idx := clean_base.find(sep, scheme_end + 3)
+		if idx >= 0:
+			clean_base = clean_base.substr(0, idx)
 	var origin: String
-	if is_local_path(base_url):
+	if is_local_path(clean_base):
 		# res:// and user:// have no host: "/a.glb" means the root of that space.
-		origin = base_url.substr(0, scheme_end + 2)
+		origin = clean_base.substr(0, scheme_end + 2)
 	else:
-		var path_start := base_url.find("/", scheme_end + 3)
-		origin = base_url if path_start < 0 else base_url.substr(0, path_start)
+		var path_start := clean_base.find("/", scheme_end + 3)
+		origin = clean_base if path_start < 0 else clean_base.substr(0, path_start)
 	if trimmed.begins_with("/"):
 		return origin + trimmed
-	var query_idx := base_url.find("?")
-	var clean_base := base_url if query_idx < 0 else base_url.substr(0, query_idx)
 	var last_slash := clean_base.rfind("/")
 	var dir := (clean_base + "/") if last_slash < scheme_end + 3 else clean_base.substr(0, last_slash + 1)
 	return dir + trimmed

@@ -36,6 +36,24 @@ func test_url_resolution() -> void:
 	)
 
 
+func test_url_resolution_ignores_base_query_and_fragment() -> void:
+	# [base, href, expected]
+	var cases := [
+		["https://x.com/d/a.mml#frag/x", "b.glb", "https://x.com/d/b.glb"],
+		["https://x.com/d/a.mml#frag/x", "/b.glb", "https://x.com/b.glb"],
+		["https://x.com/d/a.mml?v=1#frag/x", "b.glb", "https://x.com/d/b.glb"],
+		["https://x.com/d/a.mml#f?q=/y", "b.glb", "https://x.com/d/b.glb"],
+		["https://x.com#frag/x", "b.glb", "https://x.com/b.glb"],
+		["https://x.com?p=/b", "/a.glb", "https://x.com/a.glb"],
+		["https://x.com?p=/b", "a.glb", "https://x.com/a.glb"],
+		["https://x.com/", "a.glb", "https://x.com/a.glb"],
+		["https://x.com/d/", "a.glb#part", "https://x.com/d/a.glb#part"],
+	]
+	for c in cases:
+		var got := MMLParser.resolve_url(c[0], c[1])
+		_expect(got == c[2], "resolve_url(%s, %s) == %s (got %s)" % [c[0], c[1], c[2], got])
+
+
 func test_parse_simple_character() -> void:
 	var xml := '<m-character src="https://example.com/avatars/0.glb"></m-character>'
 	var spec := MMLParser.parse_character(xml, "https://example.com/avatars/0.mml")
