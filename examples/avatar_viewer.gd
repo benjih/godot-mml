@@ -12,6 +12,8 @@ var _url_edit: LineEdit
 var _status: Label
 var _running := false
 var _spinning := true
+# Kept alive so the browser-side callback isn't garbage collected.
+var _js_load_callback: JavaScriptObject
 
 
 func _ready() -> void:
@@ -25,6 +27,27 @@ func _ready() -> void:
 		_status.text = "Error: %s" % err
 	)
 	_build_ui()
+	if OS.has_feature("web"):
+		_setup_web_bridge()
+	_load_current()
+
+
+# In a browser build, `?url=...` on the page picks the initial avatar, and the
+# embedding page can call `window.godotMmlLoad(url)` to load another one.
+func _setup_web_bridge() -> void:
+	var param: Variant = JavaScriptBridge.eval(
+		"new URLSearchParams(window.location.search).get('url') || ''", true
+	)
+	if param is String and not (param as String).is_empty():
+		_url_edit.text = param
+	_js_load_callback = JavaScriptBridge.create_callback(_on_js_load)
+	JavaScriptBridge.get_interface("window").set("godotMmlLoad", _js_load_callback)
+
+
+func _on_js_load(args: Array) -> void:
+	if args.is_empty():
+		return
+	_url_edit.text = str(args[0])
 	_load_current()
 
 

@@ -20,5 +20,6 @@ rotation_degrees = Vector3(-40, 35, 0)
 light_energy = 1.1
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 1.45, 3.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 3.4)
 current = true
+fov = 38.0

@@ -2,6 +2,8 @@
 
 Load and display **Metaverse Markup Language (MML)** content in Godot 4, written in pure GDScript.
 
+**[Try the live web demo →](https://benjih.github.io/godot-mml/)**
+
 [MML](https://mml.io) is an open, HTML-like markup language for describing 3D content: `<m-character>`, `<m-model>`, `<m-cube>`, `<m-light>` and so on. Because an MML document is just text at a URL, the same content can be shared between engines, web clients and platforms instead of being locked into one game's asset pipeline.
 
 `godot-mml` lets a Godot game consume that content at runtime. Its main use today is **portable avatars**: give `MMLCharacter` a URL and it downloads the avatar and any attached models, caches them, scales the avatar to a consistent height, and animates it. Even rigs from different ecosystems (UE5, Mixamo, VRM) can be animated with your game's existing animations. That means players can bring an avatar they already own or made elsewhere, and you don't need to bundle every character with your game.
@@ -111,4 +113,10 @@ Or open the project in the editor (`devbox run -- godot -e --path .`, or import 
 devbox run -- make lint   # Headless Godot import & script/scene compile check
 devbox run -- make test   # Headless GDScript unit tests
 devbox run -- make build  # Builds build/godot-mml.zip addon archive
+devbox run -- make web    # Exports the example viewer for the browser into build/web/
+devbox run -- make site   # Assembles the GitHub Pages site (site/ + web export) into build/site/
 ```
+
+`make web` uses the single-threaded Web template, so the demo runs on plain static hosting without cross-origin isolation headers. The first run downloads the official export template archive (~1.3 GB) into `.cache/downloads/` and keeps only the Web templates. To preview the site locally, run `python3 -m http.server -d build/site`.
+
+The site is deployed by `.github/workflows/pages.yml` on every push to `main`. The landing page drives the demo with `?url=` and `window.godotMmlLoad(url)`, which `examples/avatar_viewer.gd` exposes in web builds.

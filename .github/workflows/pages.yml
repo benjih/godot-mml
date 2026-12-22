@@ -1,0 +1,52 @@
+name: Pages workflow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: jetify-com/devbox-install-action@v0.16.0
+        with:
+          enable-cache: true
+
+      # The official template archive is ~1.3 GB; cache just the extracted
+      # Web templates, keyed on the pinned Godot version in devbox.lock.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/godot/data/godot/export_templates
+          key: godot-web-templates-${{ hashFiles('devbox.lock') }}
+
+      - run: devbox run -- make site
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: build/site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

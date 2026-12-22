@@ -1,0 +1,17 @@
+<!--
+  An avatar with models attached to its skeleton. Offsets and scales are in
+  the bone's space, which for this rig is centimetre-scaled.
+-->
+<m-character src="https://mmlstorage.com/6adca4030d82a8c19549cc227fad891d5d682c92399a4ad7778ff2e5df3e4d91">
+  <!-- A model attached directly to the head bone. -->
+  <m-model
+    src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb"
+    socket="Head" y="38" z="-42" ry="-90" rz="35" sx="20" sy="20" sz="20"></m-model>
+
+  <!-- A group's transform is applied to the models nested inside it. -->
+  <m-group sx="130" sy="130" sz="130">
+    <m-model
+      src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb"
+      socket="RightHand" y="0.08" z="0.02" rx="-90"></m-model>
+  </m-group>
+</m-character>

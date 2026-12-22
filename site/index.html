@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>godot-mml: MML avatars for Godot 4</title>
+	<meta name="description" content="Load and display Metaverse Markup Language (MML) content in Godot 4, written in pure GDScript. Try the live web demo.">
+	<link rel="icon" type="image/png" href="demo/index.icon.png">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header class="topbar">
+		<div class="wrap topbar-inner">
+			<a class="brand" href="./">godot-mml</a>
+			<nav>
+				<a href="#demo">Demo</a>
+				<a href="#features">Features</a>
+				<a href="#quick-start">Quick start</a>
+				<a href="https://github.com/benjih/godot-mml">GitHub</a>
+			</nav>
+		</div>
+	</header>
+
+	<main>
+		<section class="hero wrap">
+			<h1>Portable MML avatars for <span class="accent">Godot&nbsp;4</span></h1>
+			<p class="lede">
+				Give <code>MMLCharacter</code> a URL and it downloads the avatar and its attachments,
+				caches them, normalizes height, and animates it, even when the rig comes from UE5,
+				Mixamo or VRM. Pure GDScript: no GDExtension, no native binaries.
+			</p>
+			<div class="cta">
+				<a class="btn primary" href="#demo">Try the live demo</a>
+				<a class="btn" href="https://github.com/benjih/godot-mml/releases/latest">Download the addon</a>
+				<a class="btn ghost" href="https://github.com/benjih/godot-mml">View source</a>
+			</div>
+		</section>
+
+		<section id="demo" class="wrap demo">
+			<div class="demo-stage">
+				<iframe id="demo-frame" title="godot-mml web demo" allow="fullscreen" hidden></iframe>
+				<div id="demo-poster" class="demo-poster">
+					<p class="poster-title">Live Godot web build</p>
+					<p class="poster-sub">The engine running the addon in your browser. It downloads about 10&nbsp;MB.</p>
+					<button id="demo-launch" class="btn primary" type="button">Launch demo</button>
+				</div>
+			</div>
+
+			<div class="demo-panel">
+				<h2>Load an avatar</h2>
+				<p class="muted">Each button loads a different source into the running demo.</p>
+				<div class="examples" id="examples">
+					<button type="button" class="example" data-url="res://examples/avatar.mml">
+						<strong>MML document</strong>
+						<span>An <code>&lt;m-character&gt;</code> bundled with the game that points at a remote avatar.</span>
+					</button>
+					<button type="button" class="example" data-url="examples/accessories.mml" data-relative>
+						<strong>Avatar + attachments</strong>
+						<span><code>&lt;m-model socket="Head"&gt;</code> and <code>&lt;m-group&gt;</code> attaching models to bones.</span>
+					</button>
+					<button type="button" class="example" data-url="https://mmlstorage.com/6adca4030d82a8c19549cc227fad891d5d682c92399a4ad7778ff2e5df3e4d91">
+						<strong>Direct .glb URL</strong>
+						<span>No MML needed: point <code>url</code> straight at a binary glTF.</span>
+					</button>
+					<button type="button" class="example" data-url="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb">
+						<strong>Any rigged glTF</strong>
+						<span>Khronos' CesiumMan sample: scaled to height and played with its own clip.</span>
+					</button>
+				</div>
+
+				<form id="custom-form" class="custom">
+					<label for="custom-url">Or paste your own <code>.mml</code> / <code>.glb</code> URL</label>
+					<div class="custom-row">
+						<input id="custom-url" type="url" placeholder="https://example.com/avatar.mml" required>
+						<button class="btn primary" type="submit">Load</button>
+					</div>
+					<p class="hint">Remote files must be served with CORS headers to load in a browser.</p>
+				</form>
+
+				<p class="hint">Inside the demo, <strong>Run</strong> toggles locomotion and <strong>Spin</strong> toggles the turntable.
+					<a id="share-link" href="demo/">Open the demo full screen</a>.</p>
+			</div>
+		</section>
+
+		<section id="features" class="wrap">
+			<h2>What it does</h2>
+			<div class="features">
+				<article>
+					<h3>Bring-your-own avatars</h3>
+					<p>An MML document is just text at a URL, so players can use an avatar they already own instead of one bundled with your game.</p>
+				</article>
+				<article>
+					<h3>Animation retargeting</h3>
+					<p>Play your game's clips on UE5 Manny/Quinn, Mixamo, VRM/glTF and Godot Humanoid rigs, so movement looks consistent across avatars.</p>
+				</article>
+				<article>
+					<h3>Attachments</h3>
+					<p><code>&lt;m-model&gt;</code> children attach to bones with <code>socket</code>, and <code>&lt;m-group&gt;</code> transforms nest the way they do on the web.</p>
+				</article>
+				<article>
+					<h3>Caching built in</h3>
+					<p>Memory and disk cache (<code>user://mml_cache/</code>) with in-flight request deduplication, so ten players with the same avatar cost one download.</p>
+				</article>
+				<article>
+					<h3>Procedural fallback</h3>
+					<p>An avatar with no animations and no retarget source still gets a smooth procedural run cycle.</p>
+				</article>
+				<article>
+					<h3>Pure GDScript</h3>
+					<p>Built only on <code>HTTPRequest</code>, <code>GLTFDocument</code> and <code>XMLParser</code>. It runs anywhere Godot does, including this web build.</p>
+				</article>
+			</div>
+		</section>
+
+		<section id="quick-start" class="wrap">
+			<h2>Quick start</h2>
+			<ol class="steps">
+				<li>Copy <code>addons/mml/</code> into your project, or install it from a <a href="https://github.com/benjih/godot-mml/releases/latest">release zip</a>.</li>
+				<li>Enable <strong>Godot MML</strong> in <em>Project → Project Settings → Plugins</em>.</li>
+				<li>Spawn a character:</li>
+			</ol>
+<pre><code><span class="k">var</span> avatar := MMLCharacter.new()
+avatar.target_height = <span class="n">1.67</span>
+avatar.url = <span class="s">"https://example.com/avatars/my-avatar.mml"</span> <span class="c"># or a .glb</span>
+add_child(avatar)
+
+avatar.loaded.connect(<span class="k">func</span>(url: String) -> void:
+	print(<span class="s">"MML avatar ready: "</span>, url)
+)
+
+<span class="c"># Optional: play your game's own clips on any avatar</span>
+avatar.animation_sources = [<span class="s">"res://animations/locomotion.glb"</span>]
+
+<span class="k">func</span> _process(delta: float) -> void:
+	avatar.set_moving(is_moving, delta)</code></pre>
+			<p>A matching document is a single element:</p>
+<pre><code>&lt;<span class="k">m-character</span> <span class="n">src</span>=<span class="s">"https://example.com/avatar.glb"</span>&gt;
+  &lt;<span class="k">m-model</span> <span class="n">src</span>=<span class="s">"https://example.com/hat.glb"</span> <span class="n">socket</span>=<span class="s">"Head"</span> <span class="n">y</span>=<span class="s">"0.12"</span>&gt;&lt;/<span class="k">m-model</span>&gt;
+&lt;/<span class="k">m-character</span>&gt;</code></pre>
+			<p class="muted">See the <a href="https://github.com/benjih/godot-mml#support">support table</a> for which MML elements are implemented, and <a href="https://mml.io/docs">mml.io/docs</a> for the MML specification.</p>
+		</section>
+	</main>
+
+	<footer class="wrap footer">
+		<span>MIT licensed · <a href="https://github.com/benjih/godot-mml">benjih/godot-mml</a></span>
+		<span>Demo built with Godot 4 (Compatibility renderer, single-threaded web export).</span>
+	</footer>
+
+	<script src="main.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 ROOT := $(CURDIR)
 GODOT_ENV := XDG_DATA_HOME="$(ROOT)/.cache/godot/data" XDG_CONFIG_HOME="$(ROOT)/.cache/godot/config" XDG_CACHE_HOME="$(ROOT)/.cache/godot/cache"
 
-.PHONY: import lint test build clean
+.PHONY: import lint test build web site clean
 
 import:
 	$(GODOT_ENV) godot --headless --path "$(ROOT)" --import
@@ -31,6 +31,22 @@ build: lint
 	fi
 	cd $(STAGE) && zip -r ../godot-mml.zip addons/mml LICENSE README.md
 	rm -rf $(STAGE)
+
+# Exports the example viewer for the browser into build/web/. Uses the
+# single-threaded Web template so it runs without cross-origin isolation
+# headers (which GitHub Pages cannot set).
+web: import
+	$(GODOT_ENV) scripts/install-web-templates.sh
+	rm -rf build/web
+	mkdir -p build/web
+	$(GODOT_ENV) godot --headless --path "$(ROOT)" --export-release "Web" "$(ROOT)/build/web/index.html"
+
+# Assembles the GitHub Pages site into build/site/: the static pages from
+# site/ plus the web export under demo/.
+site: web
+	rm -rf build/site
+	cp -r site build/site
+	cp -r build/web build/site/demo
 
 clean:
 	rm -rf build .cache .godot
