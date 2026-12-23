@@ -69,15 +69,24 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
+	# Span the top of the viewport so long URLs can't widen the UI past it.
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	for side in ["left", "top", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	layer.add_child(margin)
+
 	var box := VBoxContainer.new()
-	box.position = Vector2(16, 16)
-	box.custom_minimum_size = Vector2(560, 0)
 	box.add_theme_constant_override("separation", 8)
-	layer.add_child(box)
+	margin.add_child(box)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
+
+	var toggles := HBoxContainer.new()
+	toggles.add_theme_constant_override("separation", 16)
+	box.add_child(toggles)
 
 	_url_edit = LineEdit.new()
 	_url_edit.text = DEFAULT_URL
@@ -94,14 +103,16 @@ func _build_ui() -> void:
 	var run_btn := CheckButton.new()
 	run_btn.text = "Run"
 	run_btn.toggled.connect(func(on: bool) -> void: _running = on)
-	row.add_child(run_btn)
+	toggles.add_child(run_btn)
 
 	var spin_btn := CheckButton.new()
 	spin_btn.text = "Spin"
 	spin_btn.button_pressed = true
 	spin_btn.toggled.connect(func(on: bool) -> void: _spinning = on)
-	row.add_child(spin_btn)
+	toggles.add_child(spin_btn)
 
 	_status = Label.new()
 	_status.text = "Ready."
+	# Truncate instead of growing to fit, which would widen the whole box.
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(_status)

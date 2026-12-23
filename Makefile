@@ -35,7 +35,7 @@ build: lint
 # Exports the example viewer for the browser into build/web/. Uses the
 # single-threaded Web template so it runs without cross-origin isolation
 # headers (which GitHub Pages cannot set).
-web: import
+web: lint
 	$(GODOT_ENV) scripts/install-web-templates.sh
 	rm -rf build/web
 	mkdir -p build/web
